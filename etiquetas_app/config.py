@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """Configuração persistente e logging thread-safe do BlipAI Etiquetas."""
 
 from dataclasses import dataclass, field

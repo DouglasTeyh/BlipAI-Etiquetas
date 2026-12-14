@@ -3,45 +3,28 @@ setlocal
 title BlipAI Etiquetas
 cd /d "%~dp0"
 
-if exist ".venv\Scripts\pythonw.exe" goto check_deps
+if exist ".venv\Scripts\pythonw.exe" goto verify_venv_py
 
-echo Procurando Python 3.10+ no Windows...
+echo Procurando exclusivamente Python 3.8 no Windows...
 set "PYTHON="
 where py >nul 2>nul
 if not errorlevel 1 (
-    py -3.12 -c "import sys" >nul 2>nul && set "PYTHON=py -3.12"
-)
-if not defined PYTHON (
-    where py >nul 2>nul
-    if not errorlevel 1 (
-        py -3.11 -c "import sys" >nul 2>nul && set "PYTHON=py -3.11"
-    )
-)
-if not defined PYTHON (
-    where py >nul 2>nul
-    if not errorlevel 1 (
-        py -3.10 -c "import sys" >nul 2>nul && set "PYTHON=py -3.10"
-    )
-)
-if not defined PYTHON (
-    where py >nul 2>nul
-    if not errorlevel 1 (
-        py -3 -c "import sys" >nul 2>nul && set "PYTHON=py -3"
-    )
+    py -3.8 -c "import sys; sys.exit(0 if sys.version_info[:2]==(3,8) else 1)" >nul 2>nul && set "PYTHON=py -3.8"
 )
 if not defined PYTHON (
     where python >nul 2>nul
-    if not errorlevel 1 set "PYTHON=python"
+    if not errorlevel 1 (
+        python -c "import sys; sys.exit(0 if sys.version_info[:2]==(3,8) else 1)" >nul 2>nul && set "PYTHON=python"
+    )
 )
 
 if not defined PYTHON (
     echo.
-    echo ERRO: Python 3 nao foi encontrado neste PC.
+    echo ERRO: Python 3.8.0 nao foi encontrado neste PC.
     echo.
-    echo Instale o Python oficial (assinado pela Python Software Foundation):
-    echo   1. Pelo terminal:  winget install -e --id Python.Python.3.12
-    echo   2. Ou baixe em:    https://www.python.org/downloads/windows/
-    echo      (Marque "Add Python to PATH" na instalacao)
+    echo Este aplicativo exige exclusivamente Python 3.8 (ideal para PCs fracos):
+    echo   Baixe Python 3.8.0 em: https://www.python.org/downloads/release/python-380/
+    echo   (Marque "Add Python 3.8 to PATH" durante a instalacao)
     echo.
     pause
     exit /b 1
@@ -55,12 +38,19 @@ if errorlevel 1 (
     exit /b 1
 )
 
-:check_deps
-".venv\Scripts\python.exe" -c "import PySide6.QtWidgets, win32print" >nul 2>nul
+:verify_venv_py
+".venv\Scripts\python.exe" -c "import sys; sys.exit(0 if sys.version_info[:2]==(3,8) else 1)" >nul 2>nul
+if errorlevel 1 (
+    echo ERRO: a pasta .venv nao usa Python 3.8. Apague .venv e rode novamente.
+    pause
+    exit /b 1
+)
+
+".venv\Scripts\python.exe" -c "import PyQt5.QtWidgets, win32print" >nul 2>nul
 if not errorlevel 1 goto launch
 
-echo Instalando dependencias (primeira execucao)...
-".venv\Scripts\python.exe" -m pip install --upgrade pip
+echo Instalando dependencias para Python 3.8 (primeira execucao)...
+".venv\Scripts\python.exe" -m pip install --upgrade "pip<25"
 if errorlevel 1 (
     echo ERRO: falha ao atualizar pip.
     pause
@@ -68,7 +58,7 @@ if errorlevel 1 (
 )
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt
 if errorlevel 1 (
-    echo ERRO: falha ao instalar PySide6-Essentials / pywin32.
+    echo ERRO: falha ao instalar PyQt5 / pywin32.
     echo Verifique a conexao com a internet e tente novamente.
     pause
     exit /b 1

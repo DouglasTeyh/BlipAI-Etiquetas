@@ -1,8 +1,11 @@
-"""BlipAI Etiquetas - Ponto de entrada da aplicação PySide6 (Qt 6)."""
+from __future__ import annotations
+
+"""BlipAI Etiquetas - Ponto de entrada da aplicação PyQt5 (compatível com Python 3.8.0)."""
 
 import sys
 
-from PySide6.QtWidgets import QApplication
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import QApplication
 
 from etiquetas_app import APP_NAME
 from etiquetas_app.main_window import MainWindow
@@ -20,6 +23,9 @@ __all__ = [
 
 
 def main() -> int:
+    QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
+    QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
+
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")
@@ -27,7 +33,7 @@ def main() -> int:
 
     window = MainWindow()
     window.show()
-    return app.exec()
+    return app.exec_()
 
 
 if __name__ == "__main__":

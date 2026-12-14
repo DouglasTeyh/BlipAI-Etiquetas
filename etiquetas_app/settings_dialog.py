@@ -1,11 +1,13 @@
+from __future__ import annotations
+
 """Diálogo de configurações (Conexão, Impressão/Offsets e Diagnóstico)."""
 
 import os
 import subprocess
 import sys
 
-from PySide6.QtCore import QThread, Signal
-from PySide6.QtWidgets import (
+from PyQt5.QtCore import QThread, pyqtSignal as Signal
+from PyQt5.QtWidgets import (
     QCheckBox,
     QDialog,
     QDoubleSpinBox,
@@ -111,7 +113,7 @@ class SettingsDialog(QDialog):
         token_row = QHBoxLayout()
         token_row.setSpacing(6)
         self.api_token_edit = QLineEdit(self._config.api_token)
-        self.api_token_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        self.api_token_edit.setEchoMode(QLineEdit.Password)
         token_row.addWidget(self.api_token_edit, 1)
 
         self.toggle_token_btn = QPushButton("Mostrar")
@@ -236,7 +238,7 @@ class SettingsDialog(QDialog):
 
     def _toggle_token_visibility(self, checked: bool) -> None:
         self.api_token_edit.setEchoMode(
-            QLineEdit.EchoMode.Normal if checked else QLineEdit.EchoMode.Password
+            QLineEdit.Normal if checked else QLineEdit.Password
         )
         self.toggle_token_btn.setText("Ocultar" if checked else "Mostrar")
 

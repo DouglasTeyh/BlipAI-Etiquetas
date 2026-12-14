@@ -1,13 +1,16 @@
-"""Janela principal do BlipAI Etiquetas em PySide6 (Qt 6)."""
+from __future__ import annotations
+
+"""Janela principal do BlipAI Etiquetas em PyQt5 (compatível com Python 3.8.0)."""
 
 import csv
 import time
 import uuid
 
-from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtGui import QAction, QColor, QKeySequence, QShortcut
-from PySide6.QtWidgets import (
+from PyQt5.QtCore import Qt, QThread, pyqtSignal as Signal
+from PyQt5.QtGui import QColor, QKeySequence
+from PyQt5.QtWidgets import (
     QAbstractItemView,
+    QAction,
     QCheckBox,
     QComboBox,
     QFileDialog,
@@ -23,6 +26,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QShortcut,
     QSpinBox,
     QSplitter,
     QStackedWidget,
@@ -227,7 +231,7 @@ class MainWindow(QMainWindow):
         body_layout.setSpacing(10)
         body_layout.addLayout(self._build_toolbar())
 
-        self.splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.splitter = QSplitter(Qt.Horizontal)
         self.splitter.setChildrenCollapsible(False)
         self.splitter.addWidget(self._build_queue_card())
         self.splitter.addWidget(self._build_detail_card())
@@ -268,7 +272,7 @@ class MainWindow(QMainWindow):
         self.api_status_btn = QPushButton("● Conectando...")
         self.api_status_btn.setObjectName("ApiStatusPill")
         self.api_status_btn.setProperty("state", "warn")
-        self.api_status_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.api_status_btn.setCursor(Qt.PointingHandCursor)
         self.api_status_btn.setToolTip("Clique para sincronizar manualmente com o Webhook")
         self.api_status_btn.clicked.connect(self.sync_now)
         layout.addWidget(self.api_status_btn)
@@ -354,14 +358,14 @@ class MainWindow(QMainWindow):
             "Cód. Barras",
             "",
         ])
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setAlternatingRowColors(True)
         self.table.setShowGrid(False)
         self.table.verticalHeader().setVisible(False)
         self.table.verticalHeader().setDefaultSectionSize(38)
-        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._show_table_context_menu)
         self.table.itemSelectionChanged.connect(self._on_selection_changed)
         self.table.cellDoubleClicked.connect(lambda _r, _c: self.edit_selected_copies())
@@ -371,21 +375,21 @@ class MainWindow(QMainWindow):
         header.setSortIndicatorShown(True)
         header.setMinimumSectionSize(40)
         header.sectionClicked.connect(self._on_header_clicked)
-        header.setSectionResizeMode(self.COL_SKU, QHeaderView.ResizeMode.Interactive)
-        header.setSectionResizeMode(self.COL_NAME, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(self.COL_COLOR, QHeaderView.ResizeMode.Interactive)
-        header.setSectionResizeMode(self.COL_SIZE, QHeaderView.ResizeMode.Interactive)
-        header.setSectionResizeMode(self.COL_PRICE, QHeaderView.ResizeMode.Interactive)
-        header.setSectionResizeMode(self.COL_COPIES, QHeaderView.ResizeMode.Interactive)
-        header.setSectionResizeMode(self.COL_BARCODE, QHeaderView.ResizeMode.Interactive)
-        header.setSectionResizeMode(self.COL_REMOVE, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(self.COL_SKU, QHeaderView.Interactive)
+        header.setSectionResizeMode(self.COL_NAME, QHeaderView.Stretch)
+        header.setSectionResizeMode(self.COL_COLOR, QHeaderView.Interactive)
+        header.setSectionResizeMode(self.COL_SIZE, QHeaderView.Interactive)
+        header.setSectionResizeMode(self.COL_PRICE, QHeaderView.Interactive)
+        header.setSectionResizeMode(self.COL_COPIES, QHeaderView.Interactive)
+        header.setSectionResizeMode(self.COL_BARCODE, QHeaderView.Interactive)
+        header.setSectionResizeMode(self.COL_REMOVE, QHeaderView.Fixed)
 
-        self.table.setColumnWidth(self.COL_SKU, 105)
-        self.table.setColumnWidth(self.COL_COLOR, 92)
+        self.table.setColumnWidth(self.COL_SKU, 116)
+        self.table.setColumnWidth(self.COL_COLOR, 94)
         self.table.setColumnWidth(self.COL_SIZE, 50)
-        self.table.setColumnWidth(self.COL_PRICE, 94)
+        self.table.setColumnWidth(self.COL_PRICE, 104)
         self.table.setColumnWidth(self.COL_COPIES, 58)
-        self.table.setColumnWidth(self.COL_BARCODE, 118)
+        self.table.setColumnWidth(self.COL_BARCODE, 124)
         self.table.setColumnWidth(self.COL_REMOVE, 40)
 
         self.queue_stack.addWidget(self.table)
@@ -393,17 +397,17 @@ class MainWindow(QMainWindow):
         # Página 1: Estado vazio
         empty_box = QWidget()
         empty_layout = QVBoxLayout(empty_box)
-        empty_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        empty_layout.setAlignment(Qt.AlignCenter)
         empty_layout.setSpacing(6)
         self.empty_title_label = QLabel("Fila de impressão vazia")
         self.empty_title_label.setObjectName("SectionTitle")
-        self.empty_title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_title_label.setAlignment(Qt.AlignCenter)
         self.empty_desc_label = QLabel(
             "Novos produtos do Bling/Webhook sem EAN aparecem aqui automaticamente.\n"
             "Clique em Atualizar para verificar novamente."
         )
         self.empty_desc_label.setObjectName("MutedLabel")
-        self.empty_desc_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_desc_label.setAlignment(Qt.AlignCenter)
         self.empty_desc_label.setWordWrap(True)
         empty_layout.addWidget(self.empty_title_label)
         empty_layout.addWidget(self.empty_desc_label)
@@ -421,12 +425,12 @@ class MainWindow(QMainWindow):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setFrameShape(QFrame.NoFrame)
 
         inner = QWidget()
         layout = QVBoxLayout(inner)
-        layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(10)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(7)
 
         prev_title = QLabel("Pré-visualização Térmica")
         prev_title.setObjectName("SectionTitle")
@@ -440,8 +444,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(det_title)
 
         form = QFormLayout()
-        form.setSpacing(6)
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
+        form.setHorizontalSpacing(8)
+        form.setVerticalSpacing(2)
+        form.setLabelAlignment(Qt.AlignLeft)
         self._detail_labels: dict[str, QLabel] = {}
         fields = (
             ("sku", "SKU:"),
@@ -458,7 +463,7 @@ class MainWindow(QMainWindow):
         for key, caption in fields:
             val_label = QLabel("-")
             val_label.setWordWrap(True)
-            val_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            val_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
             key_label = QLabel(caption)
             key_label.setObjectName("MutedLabel")
             form.addRow(key_label, val_label)
@@ -515,7 +520,7 @@ class MainWindow(QMainWindow):
         self.printer_combo.setMinimumWidth(180)
         self.printer_combo.setMaximumWidth(280)
         self.printer_combo.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            QComboBox.AdjustToMinimumContentsLengthWithIcon
         )
         layout.addWidget(self.printer_combo, 1)
 
@@ -544,12 +549,12 @@ class MainWindow(QMainWindow):
         return bar
 
     def _setup_shortcuts(self) -> None:
-        del_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Delete), self.table)
-        del_shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
+        del_shortcut = QShortcut(QKeySequence(Qt.Key_Delete), self.table)
+        del_shortcut.setContext(Qt.WidgetShortcut)
         del_shortcut.activated.connect(self.remove_selected_items)
 
-        bs_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Backspace), self.table)
-        bs_shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
+        bs_shortcut = QShortcut(QKeySequence(Qt.Key_Backspace), self.table)
+        bs_shortcut.setContext(Qt.WidgetShortcut)
         bs_shortcut.activated.connect(self.remove_selected_items)
 
         find_shortcut = QShortcut(QKeySequence("Ctrl+F"), self)
@@ -620,7 +625,7 @@ class MainWindow(QMainWindow):
             cell = self.table.item(idx.row(), self.COL_SKU)
             if cell is None:
                 continue
-            uid = cell.data(Qt.ItemDataRole.UserRole)
+            uid = cell.data(Qt.UserRole)
             if not uid or uid in seen_uids:
                 continue
             seen_uids.add(uid)
@@ -637,7 +642,7 @@ class MainWindow(QMainWindow):
         if row >= 0:
             cell = self.table.item(row, self.COL_SKU)
             if cell is not None:
-                return self._find_by_uid(cell.data(Qt.ItemDataRole.UserRole))
+                return self._find_by_uid(cell.data(Qt.UserRole))
         return None
 
     # ------------------------------------------------------------------
@@ -678,13 +683,13 @@ class MainWindow(QMainWindow):
             for col_idx, text in enumerate(values):
                 item = QTableWidgetItem(text)
                 if col_idx == self.COL_SKU:
-                    item.setData(Qt.ItemDataRole.UserRole, uid)
+                    item.setData(Qt.UserRole, uid)
                 if col_idx == self.COL_PRICE:
-                    item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                    item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 elif col_idx in (self.COL_COPIES, self.COL_SIZE):
-                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                    item.setTextAlignment(Qt.AlignCenter)
                 else:
-                    item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+                    item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
 
                 if missing_sku:
                     item.setBackground(QColor("#fffaeb"))
@@ -696,13 +701,13 @@ class MainWindow(QMainWindow):
             remove_btn = QPushButton("✕")
             remove_btn.setProperty("btnRole", "row-remove")
             remove_btn.setToolTip("Remover esta etiqueta da fila")
-            remove_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            remove_btn.setCursor(Qt.PointingHandCursor)
             remove_btn.clicked.connect(lambda _checked=False, target_uid=uid: self._remove_by_uid(target_uid))
 
             btn_wrap = QWidget()
             btn_layout = QHBoxLayout(btn_wrap)
             btn_layout.setContentsMargins(2, 2, 2, 2)
-            btn_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            btn_layout.setAlignment(Qt.AlignCenter)
             btn_layout.addWidget(remove_btn)
             self.table.setCellWidget(row_idx, self.COL_REMOVE, btn_wrap)
 
@@ -828,7 +833,7 @@ class MainWindow(QMainWindow):
             return strip_accents(str(p.get(key_name) or "")).lower()
 
         self.queue.sort(key=sort_key, reverse=self._sort_desc)
-        order = Qt.SortOrder.DescendingOrder if self._sort_desc else Qt.SortOrder.AscendingOrder
+        order = Qt.DescendingOrder if self._sort_desc else Qt.AscendingOrder
         self.table.horizontalHeader().setSortIndicator(col, order)
         self._render_table()
 
@@ -851,7 +856,7 @@ class MainWindow(QMainWindow):
         menu.addAction(act_print)
         menu.addSeparator()
         menu.addAction(act_remove)
-        menu.exec(self.table.viewport().mapToGlobal(pos))
+        menu.exec_(self.table.viewport().mapToGlobal(pos))
 
     # ------------------------------------------------------------------
     # Ações na fila (seleção, edição, duplicação, remoção, CSV)
@@ -881,9 +886,9 @@ class MainWindow(QMainWindow):
             self,
             "Editar cópias",
             f"Quantidade de cópias para {len(products)} {'item' if len(products) == 1 else 'itens'}:",
-            value=current,
-            minValue=1,
-            maxValue=9999,
+            current,
+            1,
+            9999,
         )
         if not ok:
             return
@@ -946,7 +951,7 @@ class MainWindow(QMainWindow):
             msg = f"Deseja remover {len(products)} etiqueta(s) da fila?\n\n{preview_lines}{extra}"
 
         box = QMessageBox(self)
-        box.setIcon(QMessageBox.Icon.Warning)
+        box.setIcon(QMessageBox.Warning)
         box.setWindowTitle(title)
         box.setText(msg)
 
@@ -957,9 +962,9 @@ class MainWindow(QMainWindow):
             chk.setChecked(True)
             box.setCheckBox(chk)
 
-        btn_yes = box.addButton("Remover", QMessageBox.ButtonRole.AcceptRole)
-        box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
-        box.exec()
+        btn_yes = box.addButton("Remover", QMessageBox.AcceptRole)
+        box.addButton("Cancelar", QMessageBox.RejectRole)
+        box.exec_()
 
         if box.clickedButton() is not btn_yes:
             return
@@ -1238,7 +1243,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     def open_settings(self) -> None:
         dlg = SettingsDialog(self.config, printer_name=self.current_printer(), parent=self)
-        if dlg.exec() != SettingsDialog.DialogCode.Accepted:
+        if dlg.exec_() != SettingsDialog.Accepted:
             return
         self.config = dlg.result_config()
         try:

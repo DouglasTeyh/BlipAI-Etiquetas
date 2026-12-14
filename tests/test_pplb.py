@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """Testes unitários para geração de comandos térmicos PPLB."""
 
 from etiquetas_app.pplb import (

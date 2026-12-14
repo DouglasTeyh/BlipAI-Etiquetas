@@ -1,34 +1,33 @@
 @echo off
 setlocal
-title Buildar BlipAI-Etiquetas.exe
+title Buildar BlipAI-Etiquetas.exe (Python 3.8)
 
 cd /d "%~dp0"
 
-echo Procurando Python 3...
+echo Procurando exclusivamente Python 3.8...
 set "PYTHON="
 where py >nul 2>nul
-if not errorlevel 1 py -3.12 -c "import sys" >nul 2>nul
-if not errorlevel 1 set "PYTHON=py -3.12"
-if not defined PYTHON (
-    where py >nul 2>nul
-    if not errorlevel 1 set "PYTHON=py -3"
+if not errorlevel 1 (
+    py -3.8 -c "import sys; sys.exit(0 if sys.version_info[:2]==(3,8) else 1)" >nul 2>nul && set "PYTHON=py -3.8"
 )
 if not defined PYTHON (
     where python >nul 2>nul
-    if not errorlevel 1 set "PYTHON=python"
+    if not errorlevel 1 (
+        python -c "import sys; sys.exit(0 if sys.version_info[:2]==(3,8) else 1)" >nul 2>nul && set "PYTHON=python"
+    )
 )
 if not defined PYTHON (
-    echo ERRO: Python 3 nao foi encontrado.
-    echo Instale Python 3.10+ em https://www.python.org/downloads/windows/
+    echo ERRO: Python 3.8 nao foi encontrado.
+    echo Instale Python 3.8.0 em https://www.python.org/downloads/release/python-380/
     pause
     exit /b 1
 )
 echo Usando: %PYTHON%
 %PYTHON% --version
 
-echo Instalando dependencias do requirements.txt e PyInstaller...
-%PYTHON% -m pip install --user --upgrade pip
-%PYTHON% -m pip install --user --upgrade -r requirements.txt "pyinstaller>=6.0.0,<7"
+echo Instalando dependencias do requirements.txt e PyInstaller para Python 3.8...
+%PYTHON% -m pip install --user --upgrade "pip<25"
+%PYTHON% -m pip install --user --upgrade -r requirements.txt "pyinstaller>=5.13.0,<6.10"
 if errorlevel 1 (
     echo ERRO: nao foi possivel instalar as dependencias.
     pause
@@ -52,11 +51,11 @@ if exist "painel_automata.spec" del /q "painel_automata.spec"
     --hidden-import win32con ^
     --hidden-import win32api ^
     --exclude-module tkinter ^
-    --exclude-module PySide6.QtWebEngineCore ^
-    --exclude-module PySide6.QtWebEngineWidgets ^
-    --exclude-module PySide6.QtMultimedia ^
-    --exclude-module PySide6.QtQml ^
-    --exclude-module PySide6.QtQuick ^
+    --exclude-module PyQt5.QtWebEngineCore ^
+    --exclude-module PyQt5.QtWebEngineWidgets ^
+    --exclude-module PyQt5.QtMultimedia ^
+    --exclude-module PyQt5.QtQml ^
+    --exclude-module PyQt5.QtQuick ^
     painel_automata.py
 
 if errorlevel 1 (

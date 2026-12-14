@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """Testes unitários para leitura e persistência da configuração."""
 
 import json

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """Descoberta de impressoras Windows, envio RAW via win32print e exportação CSV."""
 
 import csv

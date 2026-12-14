@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """Estilos visuais (QSS) modernos em tema claro para o BlipAI Etiquetas."""
 
 APP_STYLESHEET = """
@@ -218,7 +220,7 @@ QTableWidget {
 }
 
 QTableWidget::item {
-    padding: 4px 8px;
+    padding: 4px 5px;
     border-bottom: 1px solid #f1f5f9;
 }
 
@@ -260,16 +262,16 @@ QTabBar::tab {
     color: #475569;
     border: 1px solid #e2e6ec;
     border-bottom: none;
-    padding: 7px 14px;
+    padding: 8px 20px;
     margin-right: 4px;
     border-top-left-radius: 7px;
     border-top-right-radius: 7px;
-    font-weight: 600;
 }
 
 QTabBar::tab:selected {
     background-color: #ffffff;
-    color: #0f172a;
+    color: #0a7a4c;
+    border-top: 2px solid #0f9d63;
 }
 
 QPlainTextEdit {

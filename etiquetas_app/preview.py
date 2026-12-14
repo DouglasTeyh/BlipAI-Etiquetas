@@ -1,8 +1,10 @@
+from __future__ import annotations
+
 """Pré-visualização fiel da etiqueta térmica PPLB 33 x 17 mm via QPainter."""
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
-from PySide6.QtWidgets import QWidget
+from PyQt5.QtCore import QRectF, Qt
+from PyQt5.QtGui import QColor, QFont, QPainter, QPen
+from PyQt5.QtWidgets import QWidget
 
 from etiquetas_app.pplb import (
     format_attributes,
@@ -20,7 +22,7 @@ class LabelPreviewWidget(QWidget):
         self._product: dict | None = None
         self._offset_x_mm: float = 0.0
         self._offset_y_mm: float = 0.0
-        self.setMinimumHeight(180)
+        self.setMinimumHeight(148)
 
     def set_product(self, product: dict | None, offset_x_mm: float = 0.0, offset_y_mm: float = 0.0) -> None:
         self._product = dict(product) if product else None
@@ -30,7 +32,7 @@ class LabelPreviewWidget(QWidget):
 
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setRenderHint(QPainter.Antialiasing, True)
 
         outer = self.rect().adjusted(4, 4, -4, -4)
         painter.setPen(QPen(QColor("#e2e6ec"), 1))
@@ -42,7 +44,7 @@ class LabelPreviewWidget(QWidget):
             painter.setFont(QFont("Segoe UI", 10))
             painter.drawText(
                 outer,
-                Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
+                Qt.AlignCenter | Qt.TextWordWrap,
                 "Selecione uma etiqueta na fila\npara visualizar a prévia térmica",
             )
             return
@@ -58,7 +60,7 @@ class LabelPreviewWidget(QWidget):
 
         # Sombra suave e fundo branco da etiqueta
         shadow_rect = QRectF(ox + 2, oy + 3, sticker_w, sticker_h)
-        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setPen(Qt.NoPen)
         painter.setBrush(QColor("#e2e8f0"))
         painter.drawRoundedRect(shadow_rect, 6, 6)
 
@@ -87,12 +89,12 @@ class LabelPreviewWidget(QWidget):
 
         painter.setPen(QColor("#0f172a"))
 
-        f_name = QFont("Segoe UI", 8, QFont.Weight.Bold)
+        f_name = QFont("Segoe UI", 8, QFont.Bold)
         f_name.setPixelSize(int(round(pt(11.5))))
         painter.setFont(f_name)
         painter.drawText(
             QRectF(left_x, oy + 14.0 * scale, max_text_w, 16.0 * scale),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            Qt.AlignLeft | Qt.AlignVCenter,
             line_one,
         )
 
@@ -102,7 +104,7 @@ class LabelPreviewWidget(QWidget):
             painter.setFont(f_sub)
             painter.drawText(
                 QRectF(left_x, oy + 30.0 * scale, max_text_w, 15.0 * scale),
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                Qt.AlignLeft | Qt.AlignVCenter,
                 line_two,
             )
 
@@ -113,17 +115,17 @@ class LabelPreviewWidget(QWidget):
             painter.setPen(QColor("#334155"))
             painter.drawText(
                 QRectF(left_x, oy + 46.0 * scale, max_text_w, 15.0 * scale),
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                Qt.AlignLeft | Qt.AlignVCenter,
                 attributes,
             )
 
         painter.setPen(QColor("#0f172a"))
-        f_price = QFont("Segoe UI", 10, QFont.Weight.Bold)
+        f_price = QFont("Segoe UI", 10, QFont.Bold)
         f_price.setPixelSize(int(round(pt(15.5))))
         painter.setFont(f_price)
         painter.drawText(
             QRectF(left_x, oy + 62.0 * scale, max_text_w, 22.0 * scale),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            Qt.AlignLeft | Qt.AlignVCenter,
             price_text,
         )
 
@@ -134,7 +136,7 @@ class LabelPreviewWidget(QWidget):
         x_cursor = left_x
         unit = max(1.0, 1.3 * scale)
         max_bar_x = ox + sticker_w - 16.0 * scale
-        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setPen(Qt.NoPen)
         painter.setBrush(QColor("#0f172a"))
         for idx, width_units in enumerate(pattern):
             w = width_units * unit
@@ -144,13 +146,13 @@ class LabelPreviewWidget(QWidget):
                 painter.drawRect(QRectF(x_cursor, bar_y, w, bar_h))
             x_cursor += w
 
-        f_sku = QFont("Consolas", 8, QFont.Weight.Bold)
+        f_sku = QFont("Consolas", 8, QFont.Bold)
         f_sku.setPixelSize(int(round(pt(10.5))))
         painter.setFont(f_sku)
         painter.setPen(QColor("#0f172a"))
         painter.drawText(
             QRectF(left_x, bar_y + bar_h + 2.0 * scale, max_text_w, 14.0 * scale),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            Qt.AlignLeft | Qt.AlignVCenter,
             sku_text,
         )
 
@@ -164,7 +166,7 @@ class LabelPreviewWidget(QWidget):
         painter.setPen(QColor("#64748b"))
         painter.drawText(
             QRectF(outer.left(), oy + sticker_h + 6, outer.width(), 18),
-            Qt.AlignmentFlag.AlignCenter,
+            Qt.AlignCenter,
             caption,
         )
 

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """Cliente HTTP para o Webhook BlipAI e watcher contínuo em QThread."""
 
 import json
@@ -5,7 +7,7 @@ import threading
 import urllib.error
 import urllib.request
 
-from PySide6.QtCore import QThread, Signal
+from PyQt5.QtCore import QThread, pyqtSignal as Signal
 
 from etiquetas_app.config import API_TOKEN_PADRAO, API_URL_PADRAO, USER_AGENT, escrever_erro
 

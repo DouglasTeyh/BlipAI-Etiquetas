@@ -1,10 +1,11 @@
-"""Testes GUI offscreen em PySide6 para MainWindow e SettingsDialog."""
+from __future__ import annotations
+
+"""Testes GUI offscreen em PyQt5 para MainWindow e SettingsDialog."""
 
 import os
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication
+from PyQt5.QtWidgets import QApplication
 
 from etiquetas_app.config import AppConfig
 from etiquetas_app.main_window import MainWindow

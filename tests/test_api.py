@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """Testes unitários para o cliente HTTP ApiClient."""
 
 import io

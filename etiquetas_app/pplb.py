@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """Geração de streams térmicos PPLB (33 x 17 mm, 3 colunas) e formatação de etiquetas."""
 
 import random
