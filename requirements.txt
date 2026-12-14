@@ -1,3 +1,2 @@
 PySide6-Essentials>=6.7.0,<7
 pywin32>=306; sys_platform == "win32"
-pyinstaller>=6.0.0,<7

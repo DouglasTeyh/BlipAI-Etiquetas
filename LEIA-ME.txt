@@ -1,12 +1,23 @@
-COMO BUILDAR E USAR O BlipAI-Etiquetas.exe NO WINDOWS
-=======================================================
+COMO RODAR O BlipAI-Etiquetas NO WINDOWS (SEM BLOQUEIO DO ANTIVIRUS)
+====================================================================
 
-1. Copie esta pasta inteira para o PC Windows.
-2. Execute: build_painel_automata_windows.bat
-3. Ao final, o executavel estara em: dist\BlipAI-Etiquetas.exe
+O arquivo .exe nao tem certificado digital pago, por isso o Windows
+SmartScreen / Defender pode barrar. A forma mais segura e sem bloqueios
+e rodar direto com o Python oficial (assinado):
+
+1. Instale o Python 3.12 oficial (so na 1a vez):
+   - No PowerShell/CMD:  winget install -e --id Python.Python.3.12
+   - Ou em python.org (marque "Add Python to PATH").
+2. Baixe/clone esta pasta:
+   git clone https://github.com/DouglasTeyh/BlipAI-Etiquetas.git
+3. De dois cliques em:  Abrir_BlipAI_Etiquetas.bat
+   - Na 1a execucao ele cria o .venv e instala as bibliotecas.
+   - Depois abre o programa direto sem tela preta (pythonw.exe).
+4. (Opcional) De dois cliques em:  Criar_Atalho_Area_de_Trabalho.bat
+   para colocar o atalho "BlipAI Etiquetas" na Area de Trabalho.
 
 CONFIGURACAO
-- Mantenha painel_automata_config.json na mesma pasta do executavel.
+- Mantenha painel_automata_config.json na mesma pasta do programa.
 - Dentro do app, clique em "Configuracoes" (canto superior direito) para
   ajustar URL/Token da API, Offsets X/Y (mm), lote de impressao, impressao
   automatica, CSV de historico e consultar logs de erro.

@@ -26,9 +26,9 @@ if not defined PYTHON (
 echo Usando: %PYTHON%
 %PYTHON% --version
 
-echo Instalando dependencias do requirements.txt...
+echo Instalando dependencias do requirements.txt e PyInstaller...
 %PYTHON% -m pip install --user --upgrade pip
-%PYTHON% -m pip install --user --upgrade -r requirements.txt
+%PYTHON% -m pip install --user --upgrade -r requirements.txt "pyinstaller>=6.0.0,<7"
 if errorlevel 1 (
     echo ERRO: nao foi possivel instalar as dependencias.
     pause
