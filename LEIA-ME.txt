@@ -1,19 +1,17 @@
-COMO RODAR O BlipAI-Etiquetas NO WINDOWS (PYTHON 3.8.0 - SEM BLOQUEIO)
-=======================================================================
+COMO RODAR O BlipAI-Etiquetas NO WINDOWS (PYTHON 3.8.0 - CLIQUE DUPLO NO .PY)
+=============================================================================
 
-Este app roda exclusivamente com Python 3.8.0 e PyQt5 (leve para PCs fracos)
-e evita o bloqueio do Windows SmartScreen / Defender usando pythonw.exe:
+Este app roda diretamente com o Python 3.8.0 e PyQt5 (leve para PCs fracos):
 
-1. Instale o Python 3.8.0 oficial (so na 1a vez):
-   https://www.python.org/downloads/release/python-380/
-   (IMPORTANTE: marque "Add Python 3.8 to PATH" durante a instalacao).
-2. Baixe/clone esta pasta:
+1. Tenha o Python 3.8.0 instalado no Windows (com a opcao de abrir .py no Python).
+2. Baixe/clone a pasta do repositorio:
    git clone https://github.com/DouglasTeyh/BlipAI-Etiquetas.git
-3. De dois cliques em:  Abrir_BlipAI_Etiquetas.bat
-   - Na 1a execucao ele cria o .venv (Python 3.8) e instala PyQt5 + pywin32.
-   - Depois abre o programa direto sem tela preta (pythonw.exe).
-4. (Opcional) De dois cliques em:  Criar_Atalho_Area_de_Trabalho.bat
-   para colocar o atalho "BlipAI Etiquetas" na Area de Trabalho.
+3. De dois cliques diretamente em:  painel_automata.py
+   - Na primeira vez ele instala automaticamente PyQt5 e pywin32 se faltarem.
+   - Assim que a janela abre, o terminal oculta sozinho.
+   - Se ocorrer qualquer erro, o erro fica visivel e salvo em painel_automata_erros.log.
+4. Para colocar atalho na Area de Trabalho:
+   Clique com o botao direito em painel_automata.py -> Enviar para -> Area de trabalho (criar atalho).
 
 CONFIGURACAO
 - Mantenha painel_automata_config.json na mesma pasta do programa.
