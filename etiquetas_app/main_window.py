@@ -3,11 +3,12 @@ from __future__ import annotations
 """Janela principal do BlipAI Etiquetas em PyQt5 (compatível com Python 3.8.0)."""
 
 import csv
+import os
 import time
 import uuid
 
 from PyQt5.QtCore import Qt, QThread, pyqtSignal as Signal
-from PyQt5.QtGui import QColor, QKeySequence
+from PyQt5.QtGui import QColor, QIcon, QKeySequence, QPixmap
 from PyQt5.QtWidgets import (
     QAbstractItemView,
     QAction,
@@ -38,7 +39,7 @@ from PyQt5.QtWidgets import (
 
 from etiquetas_app import APP_NAME, VERSAO
 from etiquetas_app.api import ApiClient, ApiError, ApiWatcher
-from etiquetas_app.config import AppConfig, escrever_erro, load_config, save_config
+from etiquetas_app.config import AppConfig, escrever_erro, get_resource_path, load_config, save_config
 from etiquetas_app.create_label_dialog import CreateLabelDialog
 from etiquetas_app.pplb import build_print_batches, format_price, parse_copies, strip_accents
 from etiquetas_app.preview import LabelPreviewWidget
@@ -196,6 +197,11 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(APP_NAME)
         self.resize(1280, 780)
         self.setMinimumSize(1000, 660)
+        for rel in ("assets/blipai_etiquetas.ico", "assets/blipai_etiquetas.png"):
+            icon_path = get_resource_path(rel)
+            if os.path.isfile(icon_path):
+                self.setWindowIcon(QIcon(icon_path))
+                break
 
         self._build_ui()
         self._setup_shortcuts()
@@ -261,6 +267,15 @@ class MainWindow(QMainWindow):
         layout = QHBoxLayout(bar)
         layout.setContentsMargins(16, 10, 16, 10)
         layout.setSpacing(10)
+
+        png_path = get_resource_path("assets/blipai_etiquetas.png")
+        if os.path.isfile(png_path):
+            logo = QLabel()
+            pix = QPixmap(png_path)
+            if not pix.isNull():
+                logo.setPixmap(pix.scaled(28, 28, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                logo.setFixedSize(28, 28)
+                layout.addWidget(logo)
 
         title = QLabel(APP_NAME)
         title.setObjectName("AppTitle")

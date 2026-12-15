@@ -20,7 +20,7 @@ if APP_DIR and APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
 
 from etiquetas_app import APP_NAME  # noqa: E402
-from etiquetas_app.config import escrever_erro  # noqa: E402
+from etiquetas_app.config import escrever_erro, get_resource_path  # noqa: E402
 from etiquetas_app.pplb import build_row_data_pplb, strip_accents  # noqa: E402
 from etiquetas_app.printer import get_windows_printers  # noqa: E402
 
@@ -143,10 +143,17 @@ def main() -> int:
     _configure_qt_windows_plugins()
 
     from PyQt5.QtCore import Qt
+    from PyQt5.QtGui import QIcon
     from PyQt5.QtWidgets import QApplication
 
     from etiquetas_app.main_window import MainWindow
     from etiquetas_app.styles import APP_STYLESHEET
+
+    if sys.platform == "win32":
+        try:
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("BlipAI.Etiquetas.App")
+        except Exception:
+            pass
 
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
@@ -155,6 +162,12 @@ def main() -> int:
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")
     app.setStyleSheet(APP_STYLESHEET)
+
+    for rel in ("assets/blipai_etiquetas.ico", "assets/blipai_etiquetas.png"):
+        icon_path = get_resource_path(rel)
+        if os.path.isfile(icon_path):
+            app.setWindowIcon(QIcon(icon_path))
+            break
 
     window = MainWindow()
     window.show()

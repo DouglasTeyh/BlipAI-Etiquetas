@@ -17,6 +17,12 @@ def get_config_dir() -> str:
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def get_resource_path(relative_path: str) -> str:
+    """Resolve caminho de recursos empacotados (PyInstaller _MEIPASS ou raiz do projeto)."""
+    base = getattr(sys, "_MEIPASS", None) or get_config_dir()
+    return os.path.join(base, relative_path)
+
+
 CONFIG_FILE = os.path.join(get_config_dir(), "painel_automata_config.json")
 LOG_FILE = os.path.join(get_config_dir(), "painel_automata_erros.log")
 API_URL_PADRAO = "https://webhook.casadobebeoficial.com.br"

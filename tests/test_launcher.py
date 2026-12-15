@@ -3,8 +3,10 @@ from __future__ import annotations
 """Testes para o ponto de entrada direto painel_automata.py."""
 
 import io
+import os
 import sys
 
+from etiquetas_app.config import get_resource_path
 import painel_automata
 
 
@@ -37,3 +39,8 @@ def test_report_fatal_error_logs_and_prints(monkeypatch):
 
     assert logged and "falha simulada" in logged[0]
     assert "falha simulada" in sys.stderr.getvalue()
+
+
+def test_icon_assets_exist():
+    assert os.path.isfile(get_resource_path("assets/blipai_etiquetas.ico"))
+    assert os.path.isfile(get_resource_path("assets/blipai_etiquetas.png"))

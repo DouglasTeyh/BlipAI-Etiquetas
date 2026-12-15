@@ -46,6 +46,8 @@ if exist "painel_automata.spec" del /q "painel_automata.spec"
     --onefile ^
     --windowed ^
     --name "BlipAI-Etiquetas" ^
+    --icon "assets\blipai_etiquetas.ico" ^
+    --add-data "assets;assets" ^
     --collect-submodules etiquetas_app ^
     --hidden-import win32print ^
     --hidden-import win32con ^
