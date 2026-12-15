@@ -82,3 +82,29 @@ def test_confirm_items_deduplicates_and_raises_on_http_error(monkeypatch):
     monkeypatch.setattr("urllib.request.urlopen", fake_fail)
     with pytest.raises(ApiError, match="HTTP 500: boom"):
         client.confirm_items([{"fila_id": "10|SKU1|50.00", "name": "Item 1"}])
+
+
+def test_search_products_normalizes_attributes(monkeypatch):
+    def fake_search(request, timeout=0):
+        assert "/api/etiquetas/produtos/busca" in request.full_url
+        assert "termo=baleia" in request.full_url
+        return _FakeResponse({
+            "data": [{
+                "id": 16750265539,
+                "sku": "MEBALS6U9",
+                "name": "CONJUNTO REGATINHA E SHORT FEMININO NINO’S BALEIA - SALMAO - TAMANHO G",
+                "brand": "",
+                "model": "",
+                "color": "",
+                "size": "",
+                "price": 34.9,
+            }]
+        })
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_search)
+    client = ApiClient("https://api.example.com", "tok")
+    res = client.search_products("baleia")
+    assert len(res) == 1
+    assert res[0]["brand"] == "Nino's"
+    assert res[0]["color"] == "Salmao"
+    assert res[0]["size"] == "G"

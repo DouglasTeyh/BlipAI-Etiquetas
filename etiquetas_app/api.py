@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from PyQt5.QtCore import QThread, pyqtSignal as Signal
 
 from etiquetas_app.config import API_TOKEN_PADRAO, API_URL_PADRAO, USER_AGENT, escrever_erro
+from etiquetas_app.product_parser import normalize_product
 
 
 class ApiError(RuntimeError):
@@ -80,7 +82,7 @@ class ApiClient:
             for raw_product in produtos:
                 if not isinstance(raw_product, dict):
                     continue
-                product = dict(raw_product)
+                product = normalize_product(raw_product)
                 fila_id = str(product.get("fila_id", "") or "").strip()
                 if not fila_id:
                     continue
@@ -123,6 +125,15 @@ class ApiClient:
     def fetch_stats(self, timeout: int = 20) -> dict:
         """Consulta estatísticas da fila e impressões no Webhook."""
         return self._request_json("/api/etiquetas/stats", method="GET", timeout=timeout)
+
+    def search_products(self, termo: str, limite: int = 30, timeout: int = 25) -> list[dict]:
+        """Busca produtos no catálogo integrado do Bling pelo nome, SKU ou código."""
+        query = urllib.parse.urlencode({"termo": str(termo or "").strip(), "limite": int(limite)})
+        body = self._request_json(f"/api/etiquetas/produtos/busca?{query}", method="GET", timeout=timeout)
+        raw_list = body.get("data", []) if isinstance(body, dict) else body
+        if not isinstance(raw_list, list):
+            raise ApiError("Resposta invalida da busca de produtos.")
+        return [normalize_product(item) for item in raw_list if isinstance(item, dict)]
 
 
 class ApiWatcher(QThread):

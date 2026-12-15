@@ -8,6 +8,7 @@ import pytest
 from PyQt5.QtWidgets import QApplication
 
 from etiquetas_app.config import AppConfig
+from etiquetas_app.create_label_dialog import CreateLabelDialog
 from etiquetas_app.main_window import MainWindow
 from etiquetas_app.settings_dialog import SettingsDialog
 from etiquetas_app.styles import APP_STYLESHEET
@@ -100,6 +101,10 @@ def test_table_rendering_search_and_sort(qapp):
     assert win.table.rowCount() == 3
     assert "3 itens" in win.count_badge.text()
     assert "6 etiquetas" in win.count_badge.text()
+    assert win.table.item(0, win.COL_BRAND).text() == "Nini & Bambini"
+    assert win.table.item(0, win.COL_MODEL).text() == "Verão"
+    assert win.table.item(0, win.COL_COLOR).text() == "Rosa"
+    assert win.table.item(0, win.COL_SIZE).text() == "GG"
 
     # Busca filtra em tempo real
     win.search_input.setText("passarinho")
@@ -191,4 +196,37 @@ def test_settings_dialog_roundtrip(qapp):
     updated = dlg.result_config()
     assert updated.offset_x_mm == pytest.approx(2.5)
     assert updated.batch_size == 18
+    dlg.close()
+
+
+def test_create_label_dialog_search_autofill_and_manual_edit(qapp):
+    stub_api = _StubApiClient()
+    dlg = CreateLabelDialog(stub_api, AppConfig())
+    dlg.set_search_results([{
+        "id": 9901,
+        "sku": "TST-001",
+        "name": "CONJUNTO 05212 BEGE TRUFADO - TAMANHO M",
+        "brand": "",
+        "model": "",
+        "color": "",
+        "size": "",
+        "price": 89.9,
+    }])
+    assert dlg.results_table.rowCount() == 1
+    dlg.results_table.selectRow(0)
+    qapp.processEvents()
+
+    assert dlg.sku_edit.text() == "TST-001"
+    assert dlg.model_edit.text() == "05212"
+    assert dlg.color_edit.text() == "Bege Trufado"
+    assert dlg.size_edit.text() == "M"
+
+    # Completa marca manualmente quando faltou no Bling
+    dlg.brand_edit.setText("Casa do Bebê")
+    dlg.copies_spin.setValue(3)
+    dlg._on_submit()
+    created = dlg.result_product()
+    assert created["brand"] == "Casa do Bebê"
+    assert created["copies"] == 3
+    assert created["price"] == pytest.approx(89.9)
     dlg.close()

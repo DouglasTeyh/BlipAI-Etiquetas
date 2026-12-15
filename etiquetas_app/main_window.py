@@ -39,6 +39,7 @@ from PyQt5.QtWidgets import (
 from etiquetas_app import APP_NAME, VERSAO
 from etiquetas_app.api import ApiClient, ApiError, ApiWatcher
 from etiquetas_app.config import AppConfig, escrever_erro, load_config, save_config
+from etiquetas_app.create_label_dialog import CreateLabelDialog
 from etiquetas_app.pplb import build_print_batches, format_price, parse_copies, strip_accents
 from etiquetas_app.preview import LabelPreviewWidget
 from etiquetas_app.printer import (
@@ -47,6 +48,7 @@ from etiquetas_app.printer import (
     save_printed_csv,
     send_batches_raw,
 )
+from etiquetas_app.product_parser import normalize_product
 from etiquetas_app.settings_dialog import SettingsDialog
 
 
@@ -159,12 +161,13 @@ class MainWindow(QMainWindow):
 
     COL_SKU = 0
     COL_NAME = 1
-    COL_COLOR = 2
-    COL_SIZE = 3
-    COL_PRICE = 4
-    COL_COPIES = 5
-    COL_BARCODE = 6
-    COL_REMOVE = 7
+    COL_BRAND = 2
+    COL_MODEL = 3
+    COL_COLOR = 4
+    COL_SIZE = 5
+    COL_PRICE = 6
+    COL_COPIES = 7
+    COL_REMOVE = 8
 
     def __init__(
         self,
@@ -293,16 +296,28 @@ class MainWindow(QMainWindow):
 
         self.search_input = QLineEdit()
         self.search_input.setClearButtonEnabled(True)
-        self.search_input.setPlaceholderText("Buscar por SKU, nome, cor, tamanho ou código de barras...")
-        self.search_input.setMinimumWidth(260)
+        self.search_input.setPlaceholderText("Buscar por SKU, nome, marca, cor...")
+        self.search_input.setMinimumWidth(180)
         self.search_input.textChanged.connect(self._render_table)
         row.addWidget(self.search_input, 1)
+
+        self.new_label_btn = QPushButton("+ Nova etiqueta")
+        self.new_label_btn.setProperty("btnRole", "primary")
+        self.new_label_btn.setToolTip("Buscar produto no Bling ou criar etiqueta manualmente")
+        self.new_label_btn.clicked.connect(self.open_create_label_dialog)
+        row.addWidget(self.new_label_btn)
 
         self.select_all_btn = QPushButton("Selecionar tudo")
         self.select_all_btn.clicked.connect(self.select_all_rows)
         row.addWidget(self.select_all_btn)
 
-        self.edit_copies_btn = QPushButton("Editar cópias")
+        self.edit_item_btn = QPushButton("Editar")
+        self.edit_item_btn.setToolTip("Editar dados da etiqueta selecionada")
+        self.edit_item_btn.clicked.connect(self.edit_selected_item)
+        row.addWidget(self.edit_item_btn)
+
+        self.edit_copies_btn = QPushButton("Cópias")
+        self.edit_copies_btn.setToolTip("Editar quantidade de cópias")
         self.edit_copies_btn.clicked.connect(self.edit_selected_copies)
         row.addWidget(self.edit_copies_btn)
 
@@ -321,7 +336,8 @@ class MainWindow(QMainWindow):
         self.clear_queue_btn.clicked.connect(self.clear_queue)
         row.addWidget(self.clear_queue_btn)
 
-        self.export_csv_btn = QPushButton("Exportar CSV")
+        self.export_csv_btn = QPushButton("CSV")
+        self.export_csv_btn.setToolTip("Exportar fila para arquivo CSV")
         self.export_csv_btn.clicked.connect(self.export_queue_csv)
         row.addWidget(self.export_csv_btn)
 
@@ -347,15 +363,16 @@ class MainWindow(QMainWindow):
         self.queue_stack = QStackedWidget()
 
         # Página 0: Tabela
-        self.table = QTableWidget(0, 8)
+        self.table = QTableWidget(0, 9)
         self.table.setHorizontalHeaderLabels([
             "SKU",
             "Nome",
+            "Marca",
+            "Modelo",
             "Cor",
             "Tam",
             "Preço",
             "Cópias",
-            "Cód. Barras",
             "",
         ])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -377,20 +394,22 @@ class MainWindow(QMainWindow):
         header.sectionClicked.connect(self._on_header_clicked)
         header.setSectionResizeMode(self.COL_SKU, QHeaderView.Interactive)
         header.setSectionResizeMode(self.COL_NAME, QHeaderView.Stretch)
+        header.setSectionResizeMode(self.COL_BRAND, QHeaderView.Interactive)
+        header.setSectionResizeMode(self.COL_MODEL, QHeaderView.Interactive)
         header.setSectionResizeMode(self.COL_COLOR, QHeaderView.Interactive)
         header.setSectionResizeMode(self.COL_SIZE, QHeaderView.Interactive)
         header.setSectionResizeMode(self.COL_PRICE, QHeaderView.Interactive)
         header.setSectionResizeMode(self.COL_COPIES, QHeaderView.Interactive)
-        header.setSectionResizeMode(self.COL_BARCODE, QHeaderView.Interactive)
         header.setSectionResizeMode(self.COL_REMOVE, QHeaderView.Fixed)
 
-        self.table.setColumnWidth(self.COL_SKU, 116)
-        self.table.setColumnWidth(self.COL_COLOR, 94)
-        self.table.setColumnWidth(self.COL_SIZE, 50)
-        self.table.setColumnWidth(self.COL_PRICE, 104)
-        self.table.setColumnWidth(self.COL_COPIES, 58)
-        self.table.setColumnWidth(self.COL_BARCODE, 124)
-        self.table.setColumnWidth(self.COL_REMOVE, 40)
+        self.table.setColumnWidth(self.COL_SKU, 96)
+        self.table.setColumnWidth(self.COL_BRAND, 96)
+        self.table.setColumnWidth(self.COL_MODEL, 72)
+        self.table.setColumnWidth(self.COL_COLOR, 80)
+        self.table.setColumnWidth(self.COL_SIZE, 44)
+        self.table.setColumnWidth(self.COL_PRICE, 94)
+        self.table.setColumnWidth(self.COL_COPIES, 54)
+        self.table.setColumnWidth(self.COL_REMOVE, 38)
 
         self.queue_stack.addWidget(self.table)
 
@@ -565,7 +584,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     @staticmethod
     def _ensure_uid(product: dict) -> dict:
-        item = dict(product)
+        item = normalize_product(product)
         if not item.get("_uid"):
             item["_uid"] = uuid.uuid4().hex
         item["copies"] = parse_copies(item)
@@ -673,11 +692,12 @@ class MainWindow(QMainWindow):
             values = (
                 sku_val or "(SEM SKU)",
                 str(product.get("name") or ""),
+                str(product.get("brand") or ""),
+                str(product.get("model") or ""),
                 str(product.get("color") or ""),
                 str(product.get("size") or ""),
                 format_price(product.get("price")),
                 str(copies),
-                str(product.get("barcode") or ""),
             )
 
             for col_idx, text in enumerate(values):
@@ -748,6 +768,7 @@ class MainWindow(QMainWindow):
 
         self.remove_selected_btn.setEnabled(sel_count > 0 and not busy)
         self.remove_selected_btn.setText(f"Remover ({sel_count})" if sel_count > 0 else "Remover")
+        self.edit_item_btn.setEnabled(sel_count > 0 and not busy)
         self.edit_copies_btn.setEnabled(sel_count > 0 and not busy)
         self.duplicate_btn.setEnabled(sel_count > 0 and not busy)
         self.clear_queue_btn.setEnabled(has_queue and not busy)
@@ -814,11 +835,12 @@ class MainWindow(QMainWindow):
         field_map = {
             self.COL_SKU: "sku",
             self.COL_NAME: "name",
+            self.COL_BRAND: "brand",
+            self.COL_MODEL: "model",
             self.COL_COLOR: "color",
             self.COL_SIZE: "size",
             self.COL_PRICE: "price",
             self.COL_COPIES: "copies",
-            self.COL_BARCODE: "barcode",
         }
         key_name = field_map.get(col)
         if not key_name:
@@ -842,6 +864,8 @@ class MainWindow(QMainWindow):
         if not selected:
             return
         menu = QMenu(self)
+        act_edit = QAction("Editar dados da etiqueta...", self)
+        act_edit.triggered.connect(self.edit_selected_item)
         act_copies = QAction("Editar cópias...", self)
         act_copies.triggered.connect(self.edit_selected_copies)
         act_dup = QAction("Duplicar", self)
@@ -851,6 +875,7 @@ class MainWindow(QMainWindow):
         act_remove = QAction(f"Remover da fila ({len(selected)})", self)
         act_remove.triggered.connect(self.remove_selected_items)
 
+        menu.addAction(act_edit)
         menu.addAction(act_copies)
         menu.addAction(act_dup)
         menu.addAction(act_print)
@@ -861,6 +886,42 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     # Ações na fila (seleção, edição, duplicação, remoção, CSV)
     # ------------------------------------------------------------------
+    def open_create_label_dialog(self) -> None:
+        dlg = CreateLabelDialog(self.api_client, config=self.config, parent=self)
+        if dlg.exec_() != CreateLabelDialog.Accepted:
+            return
+        created = dlg.result_product()
+        added = self.add_product(created)
+        for row_idx in range(self.table.rowCount()):
+            cell = self.table.item(row_idx, self.COL_SKU)
+            if cell is not None and cell.data(Qt.UserRole) == added["_uid"]:
+                self.table.selectRow(row_idx)
+                break
+        self._set_status(f"Etiqueta adicionada: {added.get('sku') or added.get('name')}")
+
+    def edit_selected_item(self) -> None:
+        product = self._focused_product()
+        if product is None:
+            QMessageBox.information(self, "Fila", "Selecione um item na fila para editar.")
+            return
+        dlg = CreateLabelDialog(
+            self.api_client,
+            config=self.config,
+            initial_product=product,
+            parent=self,
+        )
+        if dlg.exec_() != CreateLabelDialog.Accepted:
+            return
+        updated = dlg.result_product()
+        updated["_uid"] = product["_uid"]
+        for idx, item in enumerate(self.queue):
+            if item.get("_uid") == product["_uid"]:
+                self.queue[idx] = updated
+                break
+        self._render_table()
+        self._update_detail()
+        self._set_status(f"Etiqueta atualizada: {updated.get('sku') or updated.get('name')}")
+
     def select_all_rows(self) -> None:
         self.table.selectAll()
 
