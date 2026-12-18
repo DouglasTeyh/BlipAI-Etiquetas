@@ -136,9 +136,16 @@ def build_row_data_pplb(labels_in_row, offset_x_mm=0.0, offset_y_mm=0.0, used_co
 
 
 def parse_copies(product: dict) -> int:
-    """Extrai a quantidade inteira mínima de 1 cópia para um produto."""
+    """Extrai a quantidade inteira mínima de 1 cópia para um produto (usa estoque se copies ausente)."""
+    raw = product.get("copies")
+    if raw in (None, "", 0, "0"):
+        for key in ("quantity", "quantidade", "estoque", "Estoque", "saldo", "stock", "qtd"):
+            val = product.get(key)
+            if val not in (None, "", 0, "0"):
+                raw = val
+                break
     try:
-        return max(1, int(float(product.get("copies") or 1)))
+        return max(1, int(float(raw or 1)))
     except (TypeError, ValueError):
         return 1
 

@@ -5,6 +5,8 @@ from __future__ import annotations
 import csv
 import os
 import time
+import urllib.error
+import urllib.request
 import uuid
 
 from PyQt5.QtCore import Qt, QThread, pyqtSignal as Signal
@@ -39,7 +41,7 @@ from PyQt5.QtWidgets import (
 
 from etiquetas_app import APP_NAME, VERSAO
 from etiquetas_app.api import ApiClient, ApiError, ApiWatcher
-from etiquetas_app.config import AppConfig, escrever_erro, get_resource_path, load_config, save_config
+from etiquetas_app.config import AppConfig, USER_AGENT, escrever_erro, get_resource_path, load_config, save_config
 from etiquetas_app.create_label_dialog import CreateLabelDialog
 from etiquetas_app.pplb import build_print_batches, format_price, parse_copies, strip_accents
 from etiquetas_app.preview import LabelPreviewWidget
@@ -157,6 +159,45 @@ class _SyncOnceWorker(QThread):
             self.completed.emit(False, [], {}, str(error))
 
 
+class _ImageFetchWorker(QThread):
+    loaded = Signal(str, bytes)  # url, raw_bytes
+
+    def __init__(self, url: str, parent=None):
+        super().__init__(parent)
+        self.url = url
+
+    def run(self) -> None:
+        try:
+            req = urllib.request.Request(self.url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = resp.read()
+            self.loaded.emit(self.url, data or b"")
+        except Exception:
+            self.loaded.emit(self.url, b"")
+
+
+class _MetadataEnrichWorker(QThread):
+    enriched = Signal(list)  # list of (uid, updates_dict)
+
+    def __init__(self, api_client: ApiClient, products: list[dict], parent=None):
+        super().__init__(parent)
+        self.api_client = api_client
+        self.products = [dict(p) for p in products]
+
+    def run(self) -> None:
+        results: list[tuple[str, dict]] = []
+        cache: dict = {}
+        for item in self.products:
+            uid = str(item.get("_uid") or "")
+            if not uid:
+                continue
+            updates = self.api_client.enrich_product_metadata(item, cache=cache)
+            if updates:
+                results.append((uid, updates))
+        if results:
+            self.enriched.emit(results)
+
+
 class MainWindow(QMainWindow):
     """Interface principal de impressão e gestão da fila de etiquetas térmicas."""
 
@@ -178,6 +219,7 @@ class MainWindow(QMainWindow):
         parent=None,
     ):
         super().__init__(parent)
+        self._persist_on_disk = config is None
         self.config = config if config is not None else load_config()
         self.api_client = api_client if api_client is not None else ApiClient(
             self.config.api_url, self.config.api_token
@@ -186,7 +228,11 @@ class MainWindow(QMainWindow):
         self.queue: list[dict] = []
         self.used_codes: set[str] = set()
         self._known_fila_ids: set[str] = set()
-        self._dismissed_fila_ids: set[str] = set()
+        saved_dismissed = self.config.extra.get("dismissed_fila_ids", []) if isinstance(self.config.extra, dict) else []
+        self._dismissed_fila_ids: set[str] = {str(fid).strip() for fid in saved_dismissed if str(fid).strip()}
+        self._removed_uids: set[str] = set()
+        self._image_cache: dict[str, QPixmap] = {}
+        self._image_fetching: set[str] = set()
         self._ultimo_stats: dict = {}
         self._sort_col: int | None = None
         self._sort_desc: bool = False
@@ -477,6 +523,17 @@ class MainWindow(QMainWindow):
         det_title.setObjectName("SectionTitle")
         layout.addWidget(det_title)
 
+        img_wrap = QHBoxLayout()
+        img_wrap.setAlignment(Qt.AlignCenter)
+        self.detail_image_label = QLabel("Sem imagem")
+        self.detail_image_label.setFixedSize(120, 120)
+        self.detail_image_label.setAlignment(Qt.AlignCenter)
+        self.detail_image_label.setStyleSheet(
+            "border: 1px solid #d4d4d8; border-radius: 6px; background: #fafafa; color: #71717a; font-size: 11px;"
+        )
+        img_wrap.addWidget(self.detail_image_label)
+        layout.addLayout(img_wrap)
+
         form = QFormLayout()
         form.setHorizontalSpacing(8)
         form.setVerticalSpacing(2)
@@ -608,6 +665,7 @@ class MainWindow(QMainWindow):
     def set_queue_items(self, products: list[dict]) -> None:
         """Substitui a fila local (útil em testes e carga inicial)."""
         self.queue = [self._ensure_uid(p) for p in products]
+        self._removed_uids.clear()
         self._known_fila_ids = {
             str(p.get("fila_id") or "").strip()
             for p in self.queue
@@ -813,6 +871,8 @@ class MainWindow(QMainWindow):
                 self.detail_minus_btn.setEnabled(False)
                 self.detail_plus_btn.setEnabled(False)
                 self.detail_remove_btn.setEnabled(False)
+                self.detail_image_label.setPixmap(QPixmap())
+                self.detail_image_label.setText("Sem imagem")
                 self.preview_widget.set_product(None, self.config.offset_x_mm, self.config.offset_y_mm)
                 return
 
@@ -827,6 +887,8 @@ class MainWindow(QMainWindow):
             self._detail_labels["quantity"].setText(str(product.get("quantity") if product.get("quantity") not in (None, "") else "-"))
             self._detail_labels["id"].setText(str(product.get("id") or "-"))
 
+            self._update_detail_image(str(product.get("image_url") or "").strip())
+
             self.detail_copies_spin.setValue(parse_copies(product))
             enabled = not self._is_printing
             self.detail_copies_spin.setEnabled(enabled)
@@ -837,6 +899,40 @@ class MainWindow(QMainWindow):
             self.preview_widget.set_product(product, self.config.offset_x_mm, self.config.offset_y_mm)
         finally:
             self._updating_detail = False
+
+    def _update_detail_image(self, url: str) -> None:
+        if not url:
+            self.detail_image_label.setPixmap(QPixmap())
+            self.detail_image_label.setText("Sem imagem")
+            return
+        cached = self._image_cache.get(url)
+        if cached is not None:
+            if not cached.isNull():
+                scaled = cached.scaled(114, 114, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                self.detail_image_label.setPixmap(scaled)
+                self.detail_image_label.setText("")
+            else:
+                self.detail_image_label.setPixmap(QPixmap())
+                self.detail_image_label.setText("Sem imagem")
+            return
+        self.detail_image_label.setPixmap(QPixmap())
+        self.detail_image_label.setText("Carregando...")
+        if url not in self._image_fetching:
+            self._image_fetching.add(url)
+            worker = _ImageFetchWorker(url, parent=self)
+            self._track_worker(worker)
+            worker.loaded.connect(self._on_image_loaded)
+            worker.start()
+
+    def _on_image_loaded(self, url: str, raw_bytes: bytes) -> None:
+        self._image_fetching.discard(url)
+        pix = QPixmap()
+        if raw_bytes:
+            pix.loadFromData(raw_bytes)
+        self._image_cache[url] = pix
+        focused = self._focused_product()
+        if focused is not None and str(focused.get("image_url") or "").strip() == url:
+            self._update_detail_image(url)
 
     def _on_header_clicked(self, col: int) -> None:
         if col == self.COL_REMOVE:
@@ -950,6 +1046,7 @@ class MainWindow(QMainWindow):
         if product is None:
             return
         product["copies"] = max(1, int(value))
+        product["_copies_edited"] = True
         self._render_table()
 
     def edit_selected_copies(self) -> None:
@@ -970,6 +1067,7 @@ class MainWindow(QMainWindow):
             return
         for p in products:
             p["copies"] = val
+            p["_copies_edited"] = True
         self._render_table()
         self._update_detail()
 
@@ -982,6 +1080,7 @@ class MainWindow(QMainWindow):
             dup = dict(product)
             dup["_uid"] = uuid.uuid4().hex
             dup["copies"] = 1
+            dup["_copies_edited"] = True
             self.queue.append(dup)
         self._render_table()
         self._set_status(f"{len(products)} item(ns) duplicado(s)")
@@ -1048,6 +1147,17 @@ class MainWindow(QMainWindow):
         remove_from_server = bool(chk.isChecked()) if chk is not None else False
         self.confirm_and_remove_items(products, remove_from_server=remove_from_server)
 
+    def _persist_dismissed_fila_ids(self) -> None:
+        if not isinstance(self.config.extra, dict):
+            self.config.extra = {}
+        dismissed_list = sorted(self._dismissed_fila_ids)[-500:]
+        self.config.extra["dismissed_fila_ids"] = dismissed_list
+        if self._persist_on_disk:
+            try:
+                save_config(self.config)
+            except OSError:
+                pass
+
     def confirm_and_remove_items(self, products: list[dict], remove_from_server: bool = True) -> list[dict]:
         """Remove os itens da fila local e dispara confirmação assíncrona na API se aplicável.
 
@@ -1059,6 +1169,7 @@ class MainWindow(QMainWindow):
         if not removed:
             return []
 
+        self._removed_uids.update(uids_to_remove)
         self.queue = [p for p in self.queue if p.get("_uid") not in uids_to_remove]
         remaining_fila_ids = {
             str(p.get("fila_id") or "").strip()
@@ -1077,6 +1188,8 @@ class MainWindow(QMainWindow):
                 seen_confirm_ids.add(fila_id)
                 to_confirm_server.append(item)
 
+        self._persist_dismissed_fila_ids()
+        self.table.clearSelection()
         self._render_table()
         self._update_detail()
 
@@ -1188,7 +1301,40 @@ class MainWindow(QMainWindow):
             if self.table.currentRow() < 0 and self.table.rowCount() > 0:
                 self.table.selectRow(0)
             self._update_detail()
+            need_enrich = [
+                p for p in new_items
+                if not str(p.get("image_url") or "").strip() or p.get("quantity") in (None, "")
+            ]
+            if need_enrich and hasattr(self.api_client, "enrich_product_metadata"):
+                enricher = _MetadataEnrichWorker(self.api_client, need_enrich, parent=self)
+                self._track_worker(enricher)
+                enricher.enriched.connect(self._on_metadata_enriched)
+                enricher.start()
         return len(new_items)
+
+    def _on_metadata_enriched(self, results: list) -> None:
+        if not results:
+            return
+        changed = False
+        by_uid = {item.get("_uid"): item for item in self.queue if item.get("_uid")}
+        for uid, updates in results:
+            item = by_uid.get(uid)
+            if item is None:
+                continue
+            if updates.get("image_url") and not str(item.get("image_url") or "").strip():
+                item["image_url"] = updates["image_url"]
+                changed = True
+            if updates.get("quantity") not in (None, "") and item.get("quantity") in (None, ""):
+                item["quantity"] = updates["quantity"]
+                if not item.get("_copies_edited"):
+                    try:
+                        item["copies"] = max(1, int(float(updates["quantity"])))
+                    except (TypeError, ValueError):
+                        pass
+                changed = True
+        if changed:
+            self._render_table()
+            self._update_detail()
 
     def _on_stats_updated(self, stats: dict) -> None:
         self._ultimo_stats = dict(stats or {})
@@ -1221,11 +1367,19 @@ class MainWindow(QMainWindow):
         if self._is_printing:
             return
         escrever_erro("Botao IMPRIMIR clicado")
-        if not self.queue:
+        active_uids = {p.get("_uid") for p in self.queue if p.get("_uid")}
+        raw_products = self.selected_products() if only_selected else list(self.queue)
+        products = [
+            dict(p) for p in raw_products
+            if p.get("_uid")
+            and p.get("_uid") in active_uids
+            and p.get("_uid") not in self._removed_uids
+            and str(p.get("fila_id") or "").strip() not in self._dismissed_fila_ids
+        ]
+        if not self.queue or (not products and not only_selected):
             QMessageBox.warning(self, "Impressão", "A fila está vazia.")
             return
 
-        products = self.selected_products() if only_selected else list(self.queue)
         if not products:
             QMessageBox.information(self, "Impressão", "Nenhum item selecionado.")
             return
@@ -1307,10 +1461,12 @@ class MainWindow(QMainWindow):
             for p in self.queue
             if str(p.get("fila_id") or "").strip()
         }
+        self._removed_uids.update(uid_set)
         for item in removed:
             fid = str(item.get("fila_id") or "").strip()
             if fid and fid not in remaining_ids:
                 self._dismissed_fila_ids.add(fid)
+        self._persist_dismissed_fila_ids()
         self._render_table()
         self._update_detail()
 

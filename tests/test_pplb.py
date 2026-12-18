@@ -81,3 +81,13 @@ def test_ean13_and_test_label_stream():
     test_stream = generate_test_label_stream()
     assert b"ETIQUETA DE TESTE" in test_stream
     assert b"TST-999-XYZ" in test_stream
+
+
+def test_parse_copies_falls_back_to_stock_and_respects_explicit():
+    from etiquetas_app.pplb import parse_copies
+
+    assert parse_copies({"quantity": 6}) == 6
+    assert parse_copies({"estoque": "12"}) == 12
+    assert parse_copies({"quantidade": 4, "copies": 0}) == 4
+    assert parse_copies({"estoque": 9, "copies": 2}) == 2
+    assert parse_copies({}) == 1

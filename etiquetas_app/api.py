@@ -11,6 +11,7 @@ import urllib.request
 from PyQt5.QtCore import QThread, pyqtSignal as Signal
 
 from etiquetas_app.config import API_TOKEN_PADRAO, API_URL_PADRAO, USER_AGENT, escrever_erro
+from etiquetas_app.pplb import parse_copies
 from etiquetas_app.product_parser import normalize_product
 
 
@@ -86,11 +87,21 @@ class ApiClient:
                 fila_id = str(product.get("fila_id", "") or "").strip()
                 if not fila_id:
                     continue
-                if "copies" not in product or not product.get("copies"):
+                if "copies" not in product or product.get("copies") in (None, "", 0, "0"):
+                    product["copies"] = parse_copies(product)
+                else:
                     try:
-                        product["copies"] = max(1, int(float(product.get("quantity") or 1)))
+                        cur_copies = max(1, int(float(product.get("copies") or 1)))
                     except (TypeError, ValueError):
-                        product["copies"] = 1
+                        cur_copies = 1
+                    # Se API enviou copies=1 padrão mas há estoque > 1, usa o estoque
+                    qty_raw = product.get("quantity")
+                    if cur_copies == 1 and qty_raw not in (None, "", 0, "0"):
+                        try:
+                            cur_copies = max(1, int(float(qty_raw)))
+                        except (TypeError, ValueError):
+                            pass
+                    product["copies"] = cur_copies
                 itens.append(product)
 
             if not body.get("tem_mais") or not produtos:
@@ -134,6 +145,52 @@ class ApiClient:
         if not isinstance(raw_list, list):
             raise ApiError("Resposta invalida da busca de produtos.")
         return [normalize_product(item) for item in raw_list if isinstance(item, dict)]
+
+    def enrich_product_metadata(self, product: dict, cache: dict | None = None) -> dict:
+        """Busca estoque e imagem no Bling quando faltarem na fila da API."""
+        has_img = bool(str(product.get("image_url") or "").strip())
+        has_qty = product.get("quantity") not in (None, "")
+        if has_img and has_qty:
+            return {}
+
+        sku = str(product.get("sku") or "").strip()
+        pid = str(product.get("id") or "").strip()
+        barcode = str(product.get("barcode") or "").strip()
+        name = str(product.get("name") or "").strip()
+        termo = sku or barcode or name
+        if not termo:
+            return {}
+
+        cache_key = f"{pid}|{sku.lower()}|{termo.lower()}"
+        matched = cache.get(cache_key) if cache is not None else None
+        if matched is None:
+            try:
+                candidates = self.search_products(termo, limite=5, timeout=10)
+            except ApiError:
+                return {}
+            sku_low = sku.lower()
+            for cand in candidates:
+                cand_id = str(cand.get("id") or "").strip()
+                cand_sku = str(cand.get("sku") or "").strip().lower()
+                if (pid and cand_id == pid) or (sku_low and cand_sku == sku_low):
+                    matched = cand
+                    break
+            if matched is None and len(candidates) == 1:
+                matched = candidates[0]
+            if matched is None:
+                matched = {}
+            if cache is not None:
+                cache[cache_key] = matched
+
+        if not matched:
+            return {}
+
+        updates: dict = {}
+        if not has_img and matched.get("image_url"):
+            updates["image_url"] = matched["image_url"]
+        if not has_qty and matched.get("quantity") not in (None, ""):
+            updates["quantity"] = matched["quantity"]
+        return updates
 
 
 class ApiWatcher(QThread):

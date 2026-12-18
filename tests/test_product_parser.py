@@ -67,3 +67,23 @@ def test_normalize_preserves_explicit_values_and_maps_pt_keys():
     assert p["color"] == "Azul Marinho"
     assert p["size"] == "G"
     assert p["price"] == 59.9
+
+
+def test_normalize_extracts_stock_and_image_url():
+    p1 = normalize_product({
+        "sku": "IMG-1",
+        "name": "BODY BEBE",
+        "estoque": 7,
+        "urlDaImagem": "https://cdn.example.com/foto1.jpg",
+    })
+    assert p1["quantity"] == 7
+    assert p1["image_url"] == "https://cdn.example.com/foto1.jpg"
+
+    p2 = normalize_product({
+        "sku": "IMG-2",
+        "name": "MACACAO BEBE",
+        "saldo": 4,
+        "imagem_url": "https://cdn.example.com/foto2.jpg",
+    })
+    assert p2["quantity"] == 4
+    assert p2["image_url"] == "https://cdn.example.com/foto2.jpg"

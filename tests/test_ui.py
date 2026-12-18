@@ -230,3 +230,66 @@ def test_create_label_dialog_search_autofill_and_manual_edit(qapp):
     assert created["copies"] == 3
     assert created["price"] == pytest.approx(89.9)
     dlg.close()
+
+
+def test_deleted_item_never_prints_and_detail_image_updates(qapp, monkeypatch):
+    from PyQt5.QtGui import QImage, QPixmap
+    from etiquetas_app import main_window as mw
+
+    win, _ = _make_window(qapp)
+    win.printer_combo.clear()
+    win.printer_combo.addItem("BTP-L42")
+    win.printer_combo.setCurrentText("BTP-L42")
+
+    captured = []
+
+    class _FakePrintWorker:
+        progress = type("_Sig", (), {"connect": lambda *a, **k: None})()
+        completed = type("_Sig", (), {"connect": lambda *a, **k: None})()
+
+        def __init__(self, printer_name, products, config, api_client, used_codes, parent=None):
+            captured.append([dict(p) for p in products])
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(mw, "_PrintWorker", _FakePrintWorker)
+    monkeypatch.setattr(mw, "_track_worker", lambda *a, **k: None, raising=False)
+    monkeypatch.setattr(win, "_track_worker", lambda *a, **k: None)
+
+    removed_item = win.queue[0]
+    win.confirm_and_remove_items([removed_item], remove_from_server=True)
+    for w in list(win._workers):
+        w.wait(2000)
+
+    assert removed_item["fila_id"] in win._dismissed_fila_ids
+    assert removed_item["fila_id"] in win.config.extra.get("dismissed_fila_ids", [])
+
+    # Mesmo se a API retornar o item removido, ele não reentra
+    assert win._merge_api_items([{"fila_id": removed_item["fila_id"], "sku": "X", "name": "Removido"}]) == 0
+
+    # Imprimir fila inteira não inclui o item removido
+    win.print_queue(only_selected=False)
+    assert len(captured) == 1
+    printed_ids = {p["id"] for p in captured[0]}
+    assert removed_item["id"] not in printed_ids
+    assert printed_ids == {"1002", "1003"}
+
+    # Testa exibição de imagem em cache no painel de detalhes
+    win._is_printing = False
+    img = QImage(16, 16, QImage.Format_RGB32)
+    img.fill(0xFF336699)
+    url = "https://cdn.example.com/prod.jpg"
+    win._image_cache[url] = QPixmap.fromImage(img)
+    win.queue[0]["image_url"] = url
+    win.table.selectRow(0)
+    qapp.processEvents()
+    assert win.detail_image_label.pixmap() is not None
+    assert not win.detail_image_label.pixmap().isNull()
+
+    # Produto sem imagem mostra placeholder textual
+    win.queue[1]["image_url"] = ""
+    win.table.selectRow(1)
+    qapp.processEvents()
+    assert win.detail_image_label.text() == "Sem imagem"
+    win.close()

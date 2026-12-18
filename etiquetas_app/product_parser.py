@@ -180,10 +180,15 @@ def normalize_product(raw: dict) -> dict:
 
     qty_val = product.get("quantity")
     if qty_val in (None, ""):
-        for k in ("quantidade", "estoque", "Estoque"):
+        for k in ("quantidade", "estoque", "Estoque", "saldo", "stock", "qtd"):
             if product.get(k) not in (None, ""):
                 qty_val = product.get(k)
                 break
+
+    image_url = _first_non_empty(
+        product,
+        ("image_url", "imagem_url", "urlDaImagem", "imageUrl", "imagem", "foto", "urlImagem", "thumbnail"),
+    )
 
     if name:
         if not size:
@@ -202,6 +207,7 @@ def normalize_product(raw: dict) -> dict:
     product["model"] = model
     product["color"] = color
     product["size"] = size
+    product["image_url"] = image_url
     if price_val not in (None, ""):
         product["price"] = price_val
     if qty_val not in (None, ""):
